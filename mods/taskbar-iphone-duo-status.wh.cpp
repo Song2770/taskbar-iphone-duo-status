@@ -1,7 +1,9 @@
 // ==WindhawkMod==
 // @id              taskbar-iphone-duo-status
 // @name            iPhone Duo Style Taskbar Status Icon
+// @name:zh-CN      iPhone Duo 风格任务栏融合状态图标
 // @description     Combines Wi-Fi, battery, and volume tray icons into an iPhone Duo circular status indicator on Windows 11
+// @description:zh-CN 将 Windows 11 任务栏的 Wi-Fi、电量和音量状态融合为一个 iPhone Duo 风格圆形图标
 // @version         1.0.0
 // @author          Song2770
 // @github          https://github.com/Song2770
@@ -13,40 +15,69 @@
 
 // ==WindhawkModReadme==
 /*
-# iPhone Duo 风格任务栏融合状态图标
+# iPhone Duo Style Taskbar Status Icon
 
-将 Windows 11 任务栏右侧快速设置按钮（Wi-Fi、声音、电量）融合为参考 iPhone Duo（iOS 27）设计语言的单圆同心状态图标：
+![Taskbar icon](https://raw.githubusercontent.com/Song2770/taskbar-iphone-duo-status/main/docs/taskbar-icon.png)
 
-- **上半圆弧（220°）**：实时电量进度弧（无电池台式机自动映射为连续音量弧）。
-- **圆心安全区**：Wi-Fi 信号强度（3 级：圆点 + 2 层弧）、有线以太网图标、或无网络斜杠。
-- **下半缺口（4 颗同心圆点）**：4 档音量指示（静音时切换为 4 颗空心圆环）。
-- **交互与兼容**：完全保留 Windows 11 原生左键弹出快速设置、悬停胶囊与深浅色任务栏切换，悬停提示汇总精准数值，不拦截滚轮，支持热重载与无损卸载。
+Combines the Windows 11 Wi-Fi, sound, and battery quick settings indicators into one iPhone Duo-inspired circular status icon.
 
-仅支持 Windows 11（兼容旧版 `Taskbar.View.dll` 与新版 `SystemTray.dll` / `Taskbar.TaskbarFrame`）。
+- **Upper 220-degree arc:** battery progress, with continuous volume as a fallback on systems without a battery.
+- **Center:** three-level Wi-Fi signal, Ethernet, or an offline slash.
+- **Lower gap:** four volume dots, shown as hollow rings while muted.
+- **Native interaction:** Quick Settings opens on click, hover styling is retained, and scrolling still changes the system volume.
+- **Unload:** XAML handlers and native property values are restored when the mod is disabled.
+
+Windows 11 only. Supports both `Taskbar.View.dll` and the newer `SystemTray.dll` layout.
+
+## 中文说明
+
+将 Windows 11 任务栏右侧的 Wi-Fi、声音和电量状态融合为一个 iPhone Duo 风格圆形状态图标：
+
+- **上半圆弧（220°）**：实时电量进度；无电池设备显示连续音量弧。
+- **圆心区域**：三级 Wi-Fi 信号、有线以太网或断网斜杠。
+- **下方缺口**：四档音量圆点，静音时显示为空心圆环。
+- **原生交互**：保留快速设置点击、悬停样式和滚轮调节音量。
+
+仅支持 Windows 11，兼容旧版 `Taskbar.View.dll` 与新版 `SystemTray.dll` / `Taskbar.TaskbarFrame`。
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - colorStyle: semantic
-  $name: 配色模式 / Color style
-  $description: 语义色模式在充电/低电/省电/静音/断网时启用语义色提示；纯单色模式全程严格跟随任务栏前景色。
+  $name: Color style
+  $name:zh-CN: 配色模式
+  $description: Semantic colors highlight charging, low battery, battery saver, mute, and offline states; monochrome follows the taskbar foreground color.
+  $description:zh-CN: 语义色模式在充电、低电、省电、静音和断网时显示提示色；纯单色模式始终跟随任务栏前景色。
   $options:
-  - semantic: 语义色（默认） / Semantic colors
-  - monochrome: 纯单色 / Monochrome
+  - semantic: Semantic colors
+  - monochrome: Monochrome
+  $options:zh-CN:
+  - semantic: 语义色（默认）
+  - monochrome: 纯单色
 - iconSize: "24"
-  $name: 图标尺寸档位 / Icon size
-  $description: 融合状态图标的尺寸档位（px），默认 24 贴合 Windows 11 原生任务栏。
+  $name: Icon size
+  $name:zh-CN: 图标尺寸
+  $description: Size of the combined status icon in pixels. The default 24 matches the native Windows 11 taskbar.
+  $description:zh-CN: 融合状态图标的像素尺寸，默认 24 与 Windows 11 原生任务栏一致。
   $options:
-  - "24": 24×24（默认紧凑） / 24×24 (Compact)
-  - "28": 28×28（适中平衡） / 28×28 (Balanced)
-  - "32": 32×32（清晰大号） / 32×32 (Large)
+  - "24": 24×24 (Compact)
+  - "28": 28×28 (Balanced)
+  - "32": 32×32 (Large)
+  $options:zh-CN:
+  - "24": 24×24（默认紧凑）
+  - "28": 28×28（适中平衡）
+  - "32": 32×32（清晰大号）
 - lowBatteryThreshold: 20
-  $name: 低电量警告阈值 (%) / Low battery threshold (%)
-  $description: 未充电时电量低于或等于该阈值时，语义色模式下电量弧变为红色（范围 5–50）。
+  $name: Low battery threshold (%)
+  $name:zh-CN: 低电量警告阈值 (%)
+  $description: In semantic mode, the battery arc turns red when an unplugged battery is at or below this percentage (5–50).
+  $description:zh-CN: 语义色模式下，未充电电量低于或等于该阈值时电量弧变红（范围 5–50）。
 - tooltipOffset: 12
-  $name: Tooltip 上方间距 (px) / Tooltip top offset (px)
-  $description: Tooltip 距离任务栏顶边的垂直间距（默认 12，数值越大位置越高，范围 0–48）。
+  $name: Tooltip top offset (px)
+  $name:zh-CN: Tooltip 上方间距 (px)
+  $description: Vertical space between the taskbar top edge and the tooltip (default 12, range 0–48).
+  $description:zh-CN: Tooltip 与任务栏顶边的垂直间距（默认 12，范围 0–48）。
 */
 // ==/WindhawkModSettings==
 
@@ -409,6 +440,7 @@ inline std::wstring FormatTooltipText(
 #include <atomic>
 #include <functional>
 #include <list>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -485,12 +517,13 @@ duo_core::StatusSnapshot g_snapshot;
 
 std::atomic<bool> g_systemTrayModuleHooked{false};
 std::atomic<bool> g_unloading{false};
+std::atomic<bool> g_refreshDirty{false};
 
 // Background monitor thread control.
 HANDLE g_stopEvent = nullptr;
 HANDLE g_refreshEvent = nullptr;
 HANDLE g_audioRebindEvent = nullptr;
-std::thread g_monitorThread;
+[[clang::no_destroy]] std::optional<std::thread> g_monitorThread;
 
 // UI-thread-only WinRT state.
 // Use [[clang::no_destroy]] std::optional to guarantee explicit release on UI
@@ -508,7 +541,6 @@ struct DuoMountedView {
     winrt::weak_ref<Controls::Grid> rootGrid;
     winrt::weak_ref<FrameworkElement> originalContentPresenter;
     winrt::weak_ref<Controls::Viewbox> duoViewbox;
-    winrt::weak_ref<winrt::Windows::UI::Core::CoreDispatcher> dispatcher;
 
     // Shape elements updated in-place to avoid recreating visual subtrees.
     Shapes::Path arcTrack{nullptr};
@@ -535,9 +567,17 @@ struct DuoMountedView {
         int64_t propChangedToken = 0;
     };
 
+    struct SavedProperty {
+        winrt::weak_ref<FrameworkElement> element;
+        DependencyProperty property{nullptr};
+        winrt::Windows::Foundation::IInspectable value{nullptr};
+    };
+
     Controls::ToolTip duoToolTip{nullptr};
     std::vector<ChildTooltipWatch> suppressedChildTooltips;
+    std::vector<std::shared_ptr<SavedProperty>> savedProperties;
 
+    winrt::event_token toolTipOpenedToken{};
     winrt::event_token themeChangedToken{};
     winrt::event_token sizeChangedToken{};
 };
@@ -545,14 +585,14 @@ struct DuoMountedView {
 [[clang::no_destroy]] std::optional<std::vector<DuoMountedView>>
     g_mountedViews{std::in_place};
 
-// Cross-thread safe weak reference to the taskbar XAML CoreDispatcher.
-std::mutex g_dispatcherMutex;
-[[clang::no_destroy]] std::optional<
-    winrt::weak_ref<winrt::Windows::UI::Core::CoreDispatcher>>
-    g_uiDispatcher{std::in_place};
-
 // Forward declarations.
-void ScheduleUiRefreshFromAnyThread();
+using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
+HWND FindCurrentProcessTaskbarWnd();
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         void* procParam);
+void RefreshMountedViewsOnTaskbarThread();
+void UnmountView(DuoMountedView& view);
 duo_core::UiLanguage DetectSystemUiLanguage();
 void ApplyTooltipText(Controls::ToolTip const& tip, winrt::hstring const& text);
 void SyncToolTipAnchor(Controls::ToolTip const& tip,
@@ -903,9 +943,14 @@ void RefreshAllMountedViewsOnUiThread() {
         settingsCopy = g_settings;
     }
 
-    std::erase_if(*g_mountedViews, [](const DuoMountedView& v) {
-        return !v.controlCenterButton.get() || !v.duoViewbox.get();
-    });
+    for (auto it = g_mountedViews->begin(); it != g_mountedViews->end();) {
+        if (!it->controlCenterButton.get() || !it->duoViewbox.get()) {
+            UnmountView(*it);
+            it = g_mountedViews->erase(it);
+        } else {
+            ++it;
+        }
+    }
 
     for (auto& view : *g_mountedViews) {
         try {
@@ -916,34 +961,32 @@ void RefreshAllMountedViewsOnUiThread() {
     }
 }
 
-void ScheduleUiRefreshFromAnyThread() {
+void RequestUiRefreshFromAnyThread() {
     if (g_unloading) {
         return;
     }
 
-    // Dispatch asynchronously to the taskbar XAML CoreDispatcher so background
-    // audio/network/power callbacks never touch g_mountedViews or deadlock
-    // during unload.
-    winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};
-    {
-        std::lock_guard<std::mutex> lock(g_dispatcherMutex);
-        if (g_uiDispatcher) {
-            dispatcher = g_uiDispatcher->get();
-        }
+    g_refreshDirty = true;
+    if (g_refreshEvent) {
+        SetEvent(g_refreshEvent);
+    }
+}
+
+void RefreshMountedViewsOnTaskbarThread() {
+    if (g_unloading) {
+        return;
     }
 
-    if (dispatcher) {
-        try {
-            dispatcher.TryRunAsync(
-                winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
-                []() {
-                    if (!g_unloading) {
-                        RefreshAllMountedViewsOnUiThread();
-                    }
-                });
-        } catch (...) {
-        }
+    HWND taskbar = FindCurrentProcessTaskbarWnd();
+    if (!taskbar) {
+        return;
     }
+
+    // A sent message runs synchronously on the taskbar thread and returns only
+    // after the refresh has finished, so StopMonitorThread can guarantee that
+    // no mod code remains queued when the DLL is unloaded.
+    RunFromWindowThread(
+        taskbar, [](void*) { RefreshAllMountedViewsOnUiThread(); }, nullptr);
 }
 
 // ============================================================================
@@ -1062,7 +1105,7 @@ class AudioEndpointCallback final : public IAudioEndpointVolumeCallback {
                 }
             }
             if (changed) {
-                ScheduleUiRefreshFromAnyThread();
+                RequestUiRefreshFromAnyThread();
             }
         }
         return S_OK;
@@ -1238,7 +1281,8 @@ void MonitorThreadProc() {
             }
         }
         if (changed) {
-            ScheduleUiRefreshFromAnyThread();
+            g_refreshDirty = false;
+            RefreshMountedViewsOnTaskbarThread();
         }
     }
 
@@ -1274,8 +1318,9 @@ void MonitorThreadProc() {
             }
         }
 
-        if (changed) {
-            ScheduleUiRefreshFromAnyThread();
+        const bool refreshRequested = g_refreshDirty.exchange(false);
+        if (changed || refreshRequested) {
+            RefreshMountedViewsOnTaskbarThread();
         }
     }
 
@@ -1322,15 +1367,18 @@ void StartMonitorThread() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_refreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_audioRebindEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_monitorThread = std::thread(MonitorThreadProc);
+    g_monitorThread.emplace(MonitorThreadProc);
 }
 
 void StopMonitorThread() {
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
-    if (g_monitorThread.joinable()) {
-        g_monitorThread.join();
+    if (g_monitorThread) {
+        if (g_monitorThread->joinable()) {
+            g_monitorThread->join();
+        }
+        g_monitorThread.reset();
     }
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
@@ -1594,10 +1642,51 @@ void ApplyTooltipText(Controls::ToolTip const& tip, winrt::hstring const& text) 
     }
 }
 
+std::shared_ptr<DuoMountedView::SavedProperty> SaveLocalValue(
+    FrameworkElement const& element,
+    DependencyProperty const& property,
+    DuoMountedView& view) {
+    for (auto const& saved : view.savedProperties) {
+        if (saved->element.get() == element && saved->property == property) {
+            return saved;
+        }
+    }
+
+    auto saved = std::make_shared<DuoMountedView::SavedProperty>();
+    saved->element = winrt::make_weak(element);
+    saved->property = property;
+    saved->value = element.ReadLocalValue(property);
+    view.savedProperties.push_back(saved);
+    return saved;
+}
+
+void RestoreLocalValues(DuoMountedView& view) {
+    for (auto it = view.savedProperties.rbegin();
+         it != view.savedProperties.rend(); ++it) {
+        auto element = (*it)->element.get();
+        if (!element) {
+            continue;
+        }
+        try {
+            if ((*it)->value == DependencyProperty::UnsetValue()) {
+                element.ClearValue((*it)->property);
+            } else {
+                element.SetValue((*it)->property, (*it)->value);
+            }
+        } catch (...) {
+            Wh_Log(L"RestoreLocalValues error %08X", winrt::to_hresult());
+        }
+    }
+    view.savedProperties.clear();
+}
+
 void SuppressElementTooltip(FrameworkElement target, DuoMountedView& view) {
     if (!target) {
         return;
     }
+
+    auto saved = SaveLocalValue(
+        target, Controls::ToolTipService::ToolTipProperty(), view);
 
     if (Controls::ToolTipService::GetToolTip(target)) {
         TooltipGuardScope guard;
@@ -1614,7 +1703,7 @@ void SuppressElementTooltip(FrameworkElement target, DuoMountedView& view) {
     auto weakTarget = winrt::make_weak(target);
     int64_t token = target.RegisterPropertyChangedCallback(
         Controls::ToolTipService::ToolTipProperty(),
-        [weakTarget](DependencyObject const&, DependencyProperty const&) {
+        [weakTarget, saved](DependencyObject const&, DependencyProperty const&) {
             if (g_unloading || g_inTooltipGuard) {
                 return;
             }
@@ -1622,6 +1711,8 @@ void SuppressElementTooltip(FrameworkElement target, DuoMountedView& view) {
             if (!el || !Controls::ToolTipService::GetToolTip(el)) {
                 return;
             }
+            saved->value = el.ReadLocalValue(
+                Controls::ToolTipService::ToolTipProperty());
             TooltipGuardScope guard;
             Controls::ToolTipService::SetToolTip(
                 el, winrt::Windows::Foundation::IInspectable{nullptr});
@@ -1643,6 +1734,14 @@ void ConfigureTransparentHitLayer(FrameworkElement contentPresenter,
     // Keep native ContentPresenter visible and hit-testable at Opacity=0 so
     // left-clicking opens Quick Settings and scrolling over the icon adjusts
     // system volume via Windows 11's native Volume tray icon handler.
+    SaveLocalValue(contentPresenter, UIElement::VisibilityProperty(), view);
+    SaveLocalValue(contentPresenter, UIElement::OpacityProperty(), view);
+    SaveLocalValue(contentPresenter, FrameworkElement::WidthProperty(), view);
+    SaveLocalValue(contentPresenter, FrameworkElement::MaxWidthProperty(), view);
+    SaveLocalValue(contentPresenter,
+                   FrameworkElement::HorizontalAlignmentProperty(), view);
+    SaveLocalValue(contentPresenter,
+                   FrameworkElement::VerticalAlignmentProperty(), view);
     contentPresenter.Visibility(Visibility::Visible);
     contentPresenter.Opacity(0.0);
     contentPresenter.Width(targetHitWidth);
@@ -1689,17 +1788,41 @@ void ConfigureTransparentHitLayer(FrameworkElement contentPresenter,
             iconView ? FindChildByName(iconView, L"ContainerGrid") : nullptr;
 
         if (i == activeIndex) {
+            SaveLocalValue(itemContainer, UIElement::VisibilityProperty(), view);
+            SaveLocalValue(itemContainer, FrameworkElement::WidthProperty(), view);
+            SaveLocalValue(itemContainer, FrameworkElement::MaxWidthProperty(),
+                           view);
+            SaveLocalValue(
+                itemContainer, FrameworkElement::HorizontalAlignmentProperty(),
+                view);
+            SaveLocalValue(itemContainer,
+                           FrameworkElement::VerticalAlignmentProperty(), view);
             itemContainer.Visibility(Visibility::Visible);
             itemContainer.Width(targetHitWidth);
             itemContainer.MaxWidth(targetHitWidth);
             itemContainer.HorizontalAlignment(HorizontalAlignment::Stretch);
             itemContainer.VerticalAlignment(VerticalAlignment::Stretch);
             if (iconView) {
+                SaveLocalValue(iconView, FrameworkElement::WidthProperty(), view);
+                SaveLocalValue(
+                    iconView, FrameworkElement::HorizontalAlignmentProperty(),
+                    view);
+                SaveLocalValue(
+                    iconView, FrameworkElement::VerticalAlignmentProperty(),
+                    view);
                 iconView.Width(targetHitWidth);
                 iconView.HorizontalAlignment(HorizontalAlignment::Stretch);
                 iconView.VerticalAlignment(VerticalAlignment::Stretch);
             }
             if (containerGrid) {
+                SaveLocalValue(containerGrid, FrameworkElement::WidthProperty(),
+                               view);
+                SaveLocalValue(
+                    containerGrid,
+                    FrameworkElement::HorizontalAlignmentProperty(), view);
+                SaveLocalValue(
+                    containerGrid,
+                    FrameworkElement::VerticalAlignmentProperty(), view);
                 containerGrid.Width(targetHitWidth);
                 containerGrid.HorizontalAlignment(HorizontalAlignment::Stretch);
                 containerGrid.VerticalAlignment(VerticalAlignment::Stretch);
@@ -1717,6 +1840,7 @@ void ConfigureTransparentHitLayer(FrameworkElement contentPresenter,
                 }
             });
         } else {
+            SaveLocalValue(itemContainer, UIElement::VisibilityProperty(), view);
             itemContainer.Visibility(Visibility::Collapsed);
             WalkVisualSubtree(itemContainer, 8, [&](FrameworkElement node) {
                 if (Controls::ToolTipService::GetToolTip(node)) {
@@ -1725,57 +1849,6 @@ void ConfigureTransparentHitLayer(FrameworkElement contentPresenter,
             });
         }
     }
-}
-
-void RestoreTransparentHitLayer(FrameworkElement contentPresenter) {
-    if (!contentPresenter) {
-        return;
-    }
-
-    contentPresenter.Visibility(Visibility::Visible);
-    contentPresenter.ClearValue(UIElement::OpacityProperty());
-    contentPresenter.ClearValue(FrameworkElement::WidthProperty());
-    contentPresenter.ClearValue(FrameworkElement::MaxWidthProperty());
-    contentPresenter.ClearValue(
-        FrameworkElement::HorizontalAlignmentProperty());
-    contentPresenter.ClearValue(FrameworkElement::VerticalAlignmentProperty());
-
-    FrameworkElement itemsPresenter = FindChildByClassName(
-        contentPresenter, L"Windows.UI.Xaml.Controls.ItemsPresenter");
-    FrameworkElement panel =
-        itemsPresenter ? FindChildPanel(itemsPresenter) : nullptr;
-    if (!panel) {
-        return;
-    }
-
-    EnumChildElements(panel, [](FrameworkElement itemContainer) {
-        itemContainer.Visibility(Visibility::Visible);
-        itemContainer.ClearValue(FrameworkElement::WidthProperty());
-        itemContainer.ClearValue(FrameworkElement::MaxWidthProperty());
-        itemContainer.ClearValue(
-            FrameworkElement::HorizontalAlignmentProperty());
-        itemContainer.ClearValue(FrameworkElement::VerticalAlignmentProperty());
-
-        if (auto iconView = FindChildByName(itemContainer, L"SystemTrayIcon")) {
-            iconView.ClearValue(FrameworkElement::WidthProperty());
-            iconView.ClearValue(
-                FrameworkElement::HorizontalAlignmentProperty());
-            iconView.ClearValue(FrameworkElement::VerticalAlignmentProperty());
-            if (auto containerGrid =
-                    FindChildByName(iconView, L"ContainerGrid")) {
-                containerGrid.ClearValue(FrameworkElement::WidthProperty());
-                containerGrid.ClearValue(
-                    FrameworkElement::HorizontalAlignmentProperty());
-                containerGrid.ClearValue(
-                    FrameworkElement::VerticalAlignmentProperty());
-            }
-        }
-
-        WalkVisualSubtree(itemContainer, 10, [](FrameworkElement node) {
-            node.ClearValue(Controls::ToolTipService::ToolTipProperty());
-        });
-        return false;
-    });
 }
 
 Controls::ToolTip TryFindNativeTrayToolTip(
@@ -1853,7 +1926,7 @@ void SetupAlignedToolTip(FrameworkElement controlCenterButton,
 
     auto weakTip = winrt::make_weak(toolTip);
     auto weakButton = winrt::make_weak(controlCenterButton);
-    toolTip.Opened(
+    view.toolTipOpenedToken = toolTip.Opened(
         [weakTip, weakButton](winrt::Windows::Foundation::IInspectable const&,
                               RoutedEventArgs const&) {
             if (g_unloading || g_inTooltipGuard) {
@@ -1893,6 +1966,12 @@ void SetupAlignedToolTip(FrameworkElement controlCenterButton,
             SyncToolTipAnchor(tip, btn, offset);
         });
 
+    SaveLocalValue(controlCenterButton,
+                   Controls::ToolTipService::ToolTipProperty(), view);
+    SaveLocalValue(controlCenterButton,
+                   Controls::ToolTipService::PlacementProperty(), view);
+    SaveLocalValue(controlCenterButton,
+                   Controls::ToolTipService::PlacementTargetProperty(), view);
     Controls::ToolTipService::SetPlacement(controlCenterButton,
                                            PlacementMode::Top);
     Controls::ToolTipService::SetPlacementTarget(controlCenterButton,
@@ -1902,62 +1981,75 @@ void SetupAlignedToolTip(FrameworkElement controlCenterButton,
     view.duoToolTip = toolTip;
 }
 
+void UnmountView(DuoMountedView& view) {
+    try {
+        if (view.duoToolTip && view.toolTipOpenedToken) {
+            view.duoToolTip.Opened(view.toolTipOpenedToken);
+            view.toolTipOpenedToken = {};
+        }
+    } catch (...) {
+        Wh_Log(L"Removing tooltip Opened handler failed %08X",
+               winrt::to_hresult());
+    }
+
+    for (auto const& entry : view.suppressedChildTooltips) {
+        if (auto child = entry.element.get()) {
+            try {
+                if (entry.propChangedToken) {
+                    child.UnregisterPropertyChangedCallback(
+                        Controls::ToolTipService::ToolTipProperty(),
+                        entry.propChangedToken);
+                }
+            } catch (...) {
+                Wh_Log(L"Removing tooltip property callback failed %08X",
+                       winrt::to_hresult());
+            }
+        }
+    }
+    view.suppressedChildTooltips.clear();
+
+    if (auto button = view.controlCenterButton.get()) {
+        try {
+            if (view.themeChangedToken) {
+                button.ActualThemeChanged(view.themeChangedToken);
+                view.themeChangedToken = {};
+            }
+            if (view.sizeChangedToken) {
+                button.SizeChanged(view.sizeChangedToken);
+                view.sizeChangedToken = {};
+            }
+        } catch (...) {
+            Wh_Log(L"Removing button event handlers failed %08X",
+                   winrt::to_hresult());
+        }
+    }
+
+    try {
+        if (auto rootGrid = view.rootGrid.get()) {
+            if (auto viewbox = view.duoViewbox.get()) {
+                uint32_t idx = 0;
+                if (rootGrid.Children().IndexOf(viewbox, idx)) {
+                    rootGrid.Children().RemoveAt(idx);
+                }
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Removing Duo status view failed %08X", winrt::to_hresult());
+    }
+
+    RestoreLocalValues(view);
+    view.duoToolTip = nullptr;
+}
+
 void RestoreAllMountedViewsOnUiThread() {
     if (!g_mountedViews) {
         return;
     }
 
     for (auto& view : *g_mountedViews) {
-        try {
-            for (const auto& entry : view.suppressedChildTooltips) {
-                if (auto child = entry.element.get()) {
-                    if (entry.propChangedToken) {
-                        child.UnregisterPropertyChangedCallback(
-                            Controls::ToolTipService::ToolTipProperty(),
-                            entry.propChangedToken);
-                    }
-                    child.ClearValue(
-                        Controls::ToolTipService::ToolTipProperty());
-                }
-            }
-
-            if (auto button = view.controlCenterButton.get()) {
-                if (view.themeChangedToken) {
-                    button.ActualThemeChanged(view.themeChangedToken);
-                }
-                if (view.sizeChangedToken) {
-                    button.SizeChanged(view.sizeChangedToken);
-                }
-                button.ClearValue(Controls::ToolTipService::ToolTipProperty());
-                button.ClearValue(
-                    Controls::ToolTipService::PlacementProperty());
-                button.ClearValue(
-                    Controls::ToolTipService::PlacementTargetProperty());
-            }
-
-            if (auto rootGrid = view.rootGrid.get()) {
-                if (auto viewbox = view.duoViewbox.get()) {
-                    uint32_t idx = 0;
-                    if (rootGrid.Children().IndexOf(viewbox, idx)) {
-                        rootGrid.Children().RemoveAt(idx);
-                    }
-                }
-            }
-            if (auto cp = view.originalContentPresenter.get()) {
-                RestoreTransparentHitLayer(cp);
-            }
-        } catch (...) {
-            Wh_Log(L"RestoreAllMountedViews error %08X", winrt::to_hresult());
-        }
+        UnmountView(view);
     }
-
-    g_mountedViews->clear();
-    {
-        std::lock_guard<std::mutex> lock(g_dispatcherMutex);
-        if (g_uiDispatcher) {
-            *g_uiDispatcher = {};
-        }
-    }
+    g_mountedViews.reset();
 }
 
 bool MountOrUpdateControlCenterButton(FrameworkElement controlCenterButton) {
@@ -1980,20 +2072,16 @@ bool MountOrUpdateControlCenterButton(FrameworkElement controlCenterButton) {
     }
 
     if (g_unloading) {
-        RestoreTransparentHitLayer(contentPresenter);
-        if (auto existing = FindChildByName(rootGrid, kDuoRootName)) {
-            uint32_t idx = 0;
-            if (rootGrid.Children().IndexOf(existing, idx)) {
-                rootGrid.Children().RemoveAt(idx);
-            }
-        }
-        controlCenterButton.ClearValue(
-            Controls::ToolTipService::ToolTipProperty());
-        controlCenterButton.ClearValue(
-            Controls::ToolTipService::PlacementProperty());
-        controlCenterButton.ClearValue(
-            Controls::ToolTipService::PlacementTargetProperty());
         return true;
+    }
+
+    for (auto it = g_mountedViews->begin(); it != g_mountedViews->end();) {
+        if (!it->controlCenterButton.get() || !it->duoViewbox.get()) {
+            UnmountView(*it);
+            it = g_mountedViews->erase(it);
+        } else {
+            ++it;
+        }
     }
 
     duo_core::StatusSnapshot snapCopy;
@@ -2028,7 +2116,6 @@ bool MountOrUpdateControlCenterButton(FrameworkElement controlCenterButton) {
     mounted.controlCenterButton = winrt::make_weak(controlCenterButton);
     mounted.rootGrid = winrt::make_weak(rootGrid);
     mounted.originalContentPresenter = winrt::make_weak(contentPresenter);
-    mounted.dispatcher = winrt::make_weak(controlCenterButton.Dispatcher());
 
     auto viewbox = BuildDuoStatusViewbox(mounted, settingsCopy.iconSize);
     if (!viewbox) {
@@ -2070,12 +2157,6 @@ bool MountOrUpdateControlCenterButton(FrameworkElement controlCenterButton) {
 
     UpdateMountedViewVisuals(mounted, snapCopy, settingsCopy);
 
-    {
-        std::lock_guard<std::mutex> lock(g_dispatcherMutex);
-        if (g_uiDispatcher) {
-            *g_uiDispatcher = mounted.dispatcher;
-        }
-    }
     g_mountedViews->push_back(std::move(mounted));
 
     Wh_Log(L"Mounted DuoStatusRoot (size=%d)", settingsCopy.iconSize);
@@ -2307,8 +2388,6 @@ XamlRoot GetSecondaryTaskbarXamlRoot(HWND hSecondaryTaskbarWnd) {
     return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
 }
 
-using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
-
 bool RunFromWindowThread(HWND hWnd,
                          RunFromWindowThreadProc_t proc,
                          void* procParam) {
@@ -2430,16 +2509,14 @@ void ApplyToAllTaskbars() {
 
             if (g_unloading) {
                 g_autoRevokerList.reset();
-                g_mountedViews.reset();
-                std::lock_guard<std::mutex> lock(g_dispatcherMutex);
-                g_uiDispatcher.reset();
             }
         },
         nullptr);
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
+    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK systemTrayHooks[] = {
         {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
             &IconView_IconView_Original,
@@ -2453,8 +2530,8 @@ bool HookSystemTraySymbols(HMODULE module) {
         },
     };
 
-    return WindhawkUtils::HookSymbols(module, systemTrayDllHooks,
-                                      ARRAYSIZE(systemTrayDllHooks));
+    return WindhawkUtils::HookSymbols(module, systemTrayHooks,
+                                      ARRAYSIZE(systemTrayHooks));
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule) {

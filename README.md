@@ -2,6 +2,8 @@
 
 A Windhawk mod for Windows 11 that combines Wi-Fi, battery, and volume indicators into one iPhone Duo-inspired circular status icon.
 
+![Taskbar icon](docs/taskbar-icon.png)
+
 ## Features
 
 - A 220-degree battery progress arc with a volume fallback for systems without a battery.
