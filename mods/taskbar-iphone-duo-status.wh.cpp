@@ -4,7 +4,7 @@
 // @name:zh-CN      iPhone Duo 风格任务栏融合状态图标
 // @description     Combines Wi-Fi, battery, and volume tray icons into an iPhone Duo circular status indicator on Windows 11
 // @description:zh-CN 将 Windows 11 任务栏的 Wi-Fi、电量和音量状态融合为一个 iPhone Duo 风格圆形图标
-// @version         1.1.0
+// @version         1.1.1
 // @author          Song2770
 // @github          https://github.com/Song2770
 // @include         explorer.exe
@@ -25,6 +25,7 @@ Combines the Windows 11 Wi-Fi, sound, and battery quick settings indicators into
 - **Center:** three-level Wi-Fi signal, Ethernet, or an offline slash.
 - **Lower gap:** four volume dots, shown as hollow rings while muted.
 - **Native interaction:** Quick Settings opens on click, hover styling is retained, and scrolling still changes the system volume.
+- **Hover refresh:** hovering requests a fresh status read and plays a short one-shot animation.
 - **Customization:** overall size, ring thickness, track opacity, animation duration, or instant updates with animations disabled.
 - **Unload:** XAML handlers and native property values are restored when the mod is disabled.
 
@@ -38,6 +39,7 @@ Windows 11 only. Supports both `Taskbar.View.dll` and the newer `SystemTray.dll`
 - **圆心区域**：三级 Wi-Fi 信号、有线以太网或断网斜杠。
 - **下方缺口**：四档音量圆点，静音时显示为空心圆环。
 - **原生交互**：保留快速设置点击、悬停样式和滚轮调节音量。
+- **悬停刷新**：鼠标进入时重新读取状态，并播放一次短暂动画。
 - **外观自定义**：可调整整体尺寸、圆环粗细、轨道透明度、动画时长，或关闭动画立即更新。
 
 仅支持 Windows 11，兼容旧版 `Taskbar.View.dll` 与新版 `SystemTray.dll` / `Taskbar.TaskbarFrame`。
@@ -482,6 +484,7 @@ inline std::wstring FormatTooltipText(
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -609,8 +612,11 @@ struct DuoMountedView {
     bool visualStateInitialized = false;
     bool animationActive = false;
     double currentArcRatio = 0.0;
+    double currentArcOpacity = 1.0;
     double animationStartArcRatio = 0.0;
     double animationTargetArcRatio = 0.0;
+    double animationStartArcOpacity = 1.0;
+    double animationTargetArcOpacity = 1.0;
     std::array<double, 4> currentVolumeOpacity{};
     std::array<double, 4> animationStartVolumeOpacity{};
     std::array<double, 4> animationTargetVolumeOpacity{};
@@ -620,7 +626,9 @@ struct DuoMountedView {
     std::chrono::steady_clock::time_point animationStartTime{};
     duo_core::RenderPlan animationPlan;
     duo_core::ModSettings animationSettings;
+    bool forceAnimationOnNextUpdate = false;
 
+    winrt::event_token pointerEnteredToken{};
     winrt::event_token toolTipOpenedToken{};
     winrt::event_token themeChangedToken{};
     winrt::event_token sizeChangedToken{};
@@ -887,6 +895,7 @@ void ApplyMountedViewVisuals(DuoMountedView& view,
                              const duo_core::RenderPlan& plan,
                              const duo_core::ModSettings& settings,
                              double arcRatio,
+                             double arcOpacity,
                              const std::array<double, 4>& volumeOpacity,
                              const std::array<double, 3>& networkOpacity) {
     auto button = view.controlCenterButton.get();
@@ -903,6 +912,7 @@ void ApplyMountedViewVisuals(DuoMountedView& view,
     view.arcTrack.StrokeThickness(settings.ringThickness);
     view.arcTrack.Opacity(settings.trackOpacity);
     view.arcFill.StrokeThickness(settings.ringThickness);
+    view.arcFill.Opacity(arcOpacity);
     if (arc.visible) {
         view.arcFillSegment.Point(
             Point{static_cast<float>(arc.end.x), static_cast<float>(arc.end.y)});
@@ -992,6 +1002,9 @@ void OnMountedViewAnimationTick(DuoMountedView& view) {
     view.currentArcRatio =
         view.animationStartArcRatio +
         (view.animationTargetArcRatio - view.animationStartArcRatio) * eased;
+    view.currentArcOpacity =
+        view.animationStartArcOpacity +
+        (view.animationTargetArcOpacity - view.animationStartArcOpacity) * eased;
     for (int i = 0; i < 4; ++i) {
         view.currentVolumeOpacity[i] =
             view.animationStartVolumeOpacity[i] +
@@ -1009,7 +1022,7 @@ void OnMountedViewAnimationTick(DuoMountedView& view) {
 
     ApplyMountedViewVisuals(
         view, view.animationPlan, view.animationSettings,
-        view.currentArcRatio, view.currentVolumeOpacity,
+        view.currentArcRatio, view.currentArcOpacity, view.currentVolumeOpacity,
         view.currentNetworkOpacity);
 
     if (progress >= 1.0) {
@@ -1018,38 +1031,36 @@ void OnMountedViewAnimationTick(DuoMountedView& view) {
 }
 
 void EnsureViewAnimationTimer(DuoMountedView& view) {
-    if (view.animationTimer) {
-        return;
-    }
-
     auto button = view.controlCenterButton.get();
     if (!button) {
         return;
     }
 
-    winrt::Windows::UI::Xaml::DispatcherTimer timer;
-    timer.Interval(winrt::Windows::Foundation::TimeSpan{
-        std::chrono::milliseconds(16)});
-    auto weakButton = winrt::make_weak(button);
-    view.animationTickToken = timer.Tick(
-        [weakButton](winrt::Windows::Foundation::IInspectable const&,
-                     winrt::Windows::Foundation::IInspectable const&) {
-            if (g_unloading || !g_mountedViews) {
-                return;
-            }
-            auto button = weakButton.get();
-            if (!button) {
-                return;
-            }
-            for (auto& mounted : *g_mountedViews) {
-                if (mounted.controlCenterButton.get() == button) {
-                    OnMountedViewAnimationTick(mounted);
-                    break;
+    if (!view.animationTimer) {
+        winrt::Windows::UI::Xaml::DispatcherTimer timer;
+        timer.Interval(winrt::Windows::Foundation::TimeSpan{
+            std::chrono::milliseconds(16)});
+        auto weakButton = winrt::make_weak(button);
+        view.animationTickToken = timer.Tick(
+            [weakButton](winrt::Windows::Foundation::IInspectable const&,
+                         winrt::Windows::Foundation::IInspectable const&) {
+                if (g_unloading || !g_mountedViews) {
+                    return;
                 }
-            }
-        });
-    timer.Start();
-    view.animationTimer = timer;
+                auto button = weakButton.get();
+                if (!button) {
+                    return;
+                }
+                for (auto& mounted : *g_mountedViews) {
+                    if (mounted.controlCenterButton.get() == button) {
+                        OnMountedViewAnimationTick(mounted);
+                        break;
+                    }
+                }
+            });
+        view.animationTimer = timer;
+    }
+    view.animationTimer.Start();
 }
 
 bool NearlyEqual(double a, double b) {
@@ -1105,17 +1116,42 @@ void UpdateMountedViewVisuals(DuoMountedView& view,
     const auto targetVolumeOpacity = GetTargetVolumeOpacity(plan, settings);
     const auto targetNetworkOpacity = GetTargetNetworkOpacity(plan);
     const double targetArcRatio = duo_core::ResolveArcRatio(snap);
+    const bool forcePulse = view.forceAnimationOnNextUpdate;
+    view.forceAnimationOnNextUpdate = false;
 
     if (!view.visualStateInitialized || !settings.animations ||
         settings.animationDurationMs <= 0) {
         StopViewAnimation(view);
         view.currentArcRatio = targetArcRatio;
+        view.currentArcOpacity = 1.0;
         view.currentVolumeOpacity = targetVolumeOpacity;
         view.currentNetworkOpacity = targetNetworkOpacity;
         view.visualStateInitialized = true;
         ApplyMountedViewVisuals(
-            view, plan, settings, view.currentArcRatio,
+            view, plan, settings, view.currentArcRatio, view.currentArcOpacity,
             view.currentVolumeOpacity, view.currentNetworkOpacity);
+    } else if (forcePulse) {
+        view.animationPlan = plan;
+        view.animationSettings = settings;
+        view.animationStartArcRatio = view.currentArcRatio;
+        view.animationTargetArcRatio = targetArcRatio;
+        view.animationStartArcOpacity = 0.35;
+        view.animationTargetArcOpacity = 1.0;
+        for (int i = 0; i < 4; ++i) {
+            view.animationStartVolumeOpacity[i] = targetVolumeOpacity[i] * 0.35;
+            view.animationTargetVolumeOpacity[i] = targetVolumeOpacity[i];
+        }
+        for (int i = 0; i < 3; ++i) {
+            view.animationStartNetworkOpacity[i] = targetNetworkOpacity[i] * 0.35;
+            view.animationTargetNetworkOpacity[i] = targetNetworkOpacity[i];
+        }
+        view.animationStartTime = std::chrono::steady_clock::now();
+        view.animationActive = true;
+        EnsureViewAnimationTimer(view);
+        ApplyMountedViewVisuals(
+            view, plan, settings, view.animationStartArcRatio,
+            view.animationStartArcOpacity, view.animationStartVolumeOpacity,
+            view.animationStartNetworkOpacity);
     } else if (
         view.animationActive &&
         AnimationTargetsEqual(
@@ -1126,20 +1162,25 @@ void UpdateMountedViewVisuals(DuoMountedView& view,
         view.animationSettings = settings;
         ApplyMountedViewVisuals(
             view, view.animationPlan, view.animationSettings,
-            view.currentArcRatio, view.currentVolumeOpacity,
+            view.currentArcRatio, view.currentArcOpacity,
+            view.currentVolumeOpacity,
             view.currentNetworkOpacity);
     } else if (AnimationTargetsEqual(
                    view.currentArcRatio, view.currentVolumeOpacity,
                    view.currentNetworkOpacity, targetArcRatio,
                    targetVolumeOpacity, targetNetworkOpacity)) {
+        StopViewAnimation(view);
+        view.currentArcOpacity = 1.0;
         ApplyMountedViewVisuals(
-            view, plan, settings, targetArcRatio, targetVolumeOpacity,
-            targetNetworkOpacity);
+            view, plan, settings, targetArcRatio, view.currentArcOpacity,
+            targetVolumeOpacity, targetNetworkOpacity);
     } else {
         view.animationPlan = plan;
         view.animationSettings = settings;
         view.animationStartArcRatio = view.currentArcRatio;
         view.animationTargetArcRatio = targetArcRatio;
+        view.animationStartArcOpacity = view.currentArcOpacity;
+        view.animationTargetArcOpacity = 1.0;
         view.animationStartVolumeOpacity = view.currentVolumeOpacity;
         view.animationTargetVolumeOpacity = targetVolumeOpacity;
         view.animationStartNetworkOpacity = view.currentNetworkOpacity;
@@ -1149,7 +1190,7 @@ void UpdateMountedViewVisuals(DuoMountedView& view,
         EnsureViewAnimationTimer(view);
         ApplyMountedViewVisuals(
             view, plan, settings, view.animationStartArcRatio,
-            view.animationStartVolumeOpacity,
+            view.animationStartArcOpacity, view.animationStartVolumeOpacity,
             view.animationStartNetworkOpacity);
     }
 
@@ -2249,6 +2290,10 @@ void UnmountView(DuoMountedView& view) {
 
     if (auto button = view.controlCenterButton.get()) {
         try {
+            if (view.pointerEnteredToken) {
+                button.PointerEntered(view.pointerEnteredToken);
+                view.pointerEnteredToken = {};
+            }
             if (view.themeChangedToken) {
                 button.ActualThemeChanged(view.themeChangedToken);
                 view.themeChangedToken = {};
@@ -2391,6 +2436,27 @@ bool MountOrUpdateControlCenterButton(FrameworkElement controlCenterButton) {
            winrt::Windows::Foundation::IInspectable const&) {
             if (!g_unloading) {
                 RefreshAllMountedViewsOnUiThread();
+            }
+        });
+
+    auto weakButton = winrt::make_weak(controlCenterButton);
+    mounted.pointerEnteredToken = controlCenterButton.PointerEntered(
+        [weakButton](winrt::Windows::Foundation::IInspectable const&,
+                     winrt::Windows::UI::Xaml::Input::
+                         PointerRoutedEventArgs const&) {
+            if (g_unloading || !g_mountedViews) {
+                return;
+            }
+            auto button = weakButton.get();
+            if (!button) {
+                return;
+            }
+            for (auto& mounted : *g_mountedViews) {
+                if (mounted.controlCenterButton.get() == button) {
+                    mounted.forceAnimationOnNextUpdate = true;
+                    RequestUiRefreshFromAnyThread();
+                    break;
+                }
             }
         });
 

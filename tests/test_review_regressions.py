@@ -63,6 +63,36 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertIn("StopViewAnimation(view)", SOURCE)
         self.assertIn("view.animationTimer.Tick(view.animationTickToken)", SOURCE)
 
+    def test_animation_timer_restarts_for_each_new_transition(self):
+        self.assertIn(
+            "if (!view.animationTimer) {",
+            SOURCE,
+        )
+        self.assertIn(
+            "view.animationTimer = timer;\n    }\n    view.animationTimer.Start();",
+            SOURCE,
+        )
+
+    def test_equal_animation_target_cancels_an_older_transition(self):
+        self.assertIn(
+            "} else if (AnimationTargetsEqual(\n"
+            "                   view.currentArcRatio, view.currentVolumeOpacity,\n"
+            "                   view.currentNetworkOpacity, targetArcRatio,\n"
+            "                   targetVolumeOpacity, targetNetworkOpacity)) {\n"
+            "        StopViewAnimation(view);",
+            SOURCE,
+        )
+
+    def test_hover_requests_a_fresh_status_read_and_one_shot_animation(self):
+        self.assertIn("pointerEnteredToken", SOURCE)
+        self.assertIn("controlCenterButton.PointerEntered(", SOURCE)
+        self.assertIn("forceAnimationOnNextUpdate = true", SOURCE)
+        self.assertIn("RequestUiRefreshFromAnyThread();", SOURCE)
+        self.assertIn(
+            "button.PointerEntered(view.pointerEnteredToken)",
+            SOURCE,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
