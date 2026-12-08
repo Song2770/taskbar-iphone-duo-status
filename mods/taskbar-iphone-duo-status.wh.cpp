@@ -2441,7 +2441,7 @@ void ApplyToAllTaskbars() {
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK systemTraySymbolHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
         {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
             &IconView_IconView_Original,
@@ -2455,8 +2455,8 @@ bool HookSystemTraySymbols(HMODULE module) {
         },
     };
 
-    return WindhawkUtils::HookSymbols(module, systemTraySymbolHooks,
-                                      ARRAYSIZE(systemTraySymbolHooks));
+    return WindhawkUtils::HookSymbols(module, systemTrayDllHooks,
+                                      ARRAYSIZE(systemTrayDllHooks));
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule) {
