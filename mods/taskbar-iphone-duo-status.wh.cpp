@@ -400,8 +400,6 @@ inline std::wstring FormatTooltipText(
 
 }  // namespace duo_core
 
-#ifndef DUO_STATUS_CORE_ONLY
-
 #include <windhawk_utils.h>
 
 #include <endpointvolume.h>
@@ -2629,4 +2627,3 @@ void Wh_ModSettingsChanged() {
     ApplyToAllTaskbars();
 }
 
-#endif  // DUO_STATUS_CORE_ONLY
