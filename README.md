@@ -12,6 +12,8 @@ A Windhawk mod for Windows 11 that combines Wi-Fi, battery, and volume indicator
 - Semantic charging, low-battery, battery-saver, and offline colors, plus a monochrome mode.
 - Localized status tooltips.
 - Native Quick Settings click behavior, hover behavior, and mouse-wheel volume control.
+- Optional smooth animations, with adjustable duration and instant-update mode.
+- Manual icon size from 16 to 48 pixels, plus ring thickness and track opacity controls.
 
 ## Requirements
 

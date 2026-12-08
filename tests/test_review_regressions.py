@@ -45,6 +45,24 @@ class ReviewRegressionTests(unittest.TestCase):
     def test_readme_contains_a_screenshot(self):
         self.assertIn("![Taskbar icon]", README)
 
+    def test_animation_and_visual_options_are_exposed(self):
+        for setting in [
+            "- animations: true",
+            "- animationDuration: 220",
+            "- ringThickness: \"2.0\"",
+            "- trackOpacity: 22",
+        ]:
+            self.assertIn(setting, SOURCE)
+        self.assertIn("- iconSize: 28", SOURCE)
+        self.assertNotIn("showTooltip", SOURCE)
+        self.assertNotIn("showNetwork", SOURCE)
+        self.assertNotIn("showVolume", SOURCE)
+
+    def test_animation_timer_is_stopped_and_revoked_on_unmount(self):
+        self.assertIn("DispatcherTimer animationTimer", SOURCE)
+        self.assertIn("StopViewAnimation(view)", SOURCE)
+        self.assertIn("view.animationTimer.Tick(view.animationTickToken)", SOURCE)
+
 
 if __name__ == "__main__":
     unittest.main()

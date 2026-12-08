@@ -4,7 +4,7 @@
 // @name:zh-CN      iPhone Duo 风格任务栏融合状态图标
 // @description     Combines Wi-Fi, battery, and volume tray icons into an iPhone Duo circular status indicator on Windows 11
 // @description:zh-CN 将 Windows 11 任务栏的 Wi-Fi、电量和音量状态融合为一个 iPhone Duo 风格圆形图标
-// @version         1.0.0
+// @version         1.1.0
 // @author          Song2770
 // @github          https://github.com/Song2770
 // @include         explorer.exe
@@ -25,6 +25,7 @@ Combines the Windows 11 Wi-Fi, sound, and battery quick settings indicators into
 - **Center:** three-level Wi-Fi signal, Ethernet, or an offline slash.
 - **Lower gap:** four volume dots, shown as hollow rings while muted.
 - **Native interaction:** Quick Settings opens on click, hover styling is retained, and scrolling still changes the system volume.
+- **Customization:** overall size, ring thickness, track opacity, animation duration, or instant updates with animations disabled.
 - **Unload:** XAML handlers and native property values are restored when the mod is disabled.
 
 Windows 11 only. Supports both `Taskbar.View.dll` and the newer `SystemTray.dll` layout.
@@ -37,6 +38,7 @@ Windows 11 only. Supports both `Taskbar.View.dll` and the newer `SystemTray.dll`
 - **圆心区域**：三级 Wi-Fi 信号、有线以太网或断网斜杠。
 - **下方缺口**：四档音量圆点，静音时显示为空心圆环。
 - **原生交互**：保留快速设置点击、悬停样式和滚轮调节音量。
+- **外观自定义**：可调整整体尺寸、圆环粗细、轨道透明度、动画时长，或关闭动画立即更新。
 
 仅支持 Windows 11，兼容旧版 `Taskbar.View.dll` 与新版 `SystemTray.dll` / `Taskbar.TaskbarFrame`。
 */
@@ -55,19 +57,39 @@ Windows 11 only. Supports both `Taskbar.View.dll` and the newer `SystemTray.dll`
   $options:zh-CN:
   - semantic: 语义色（默认）
   - monochrome: 纯单色
-- iconSize: "24"
+- iconSize: 28
   $name: Icon size
   $name:zh-CN: 图标尺寸
-  $description: Size of the combined status icon in pixels. The default 24 matches the native Windows 11 taskbar.
-  $description:zh-CN: 融合状态图标的像素尺寸，默认 24 与 Windows 11 原生任务栏一致。
+  $description: Overall icon size in pixels, from 16 to 48. The default is 28.
+  $description:zh-CN: 图标整体尺寸，可输入 16–48 像素，默认 28。
+- animations: true
+  $name: Smooth animations
+  $name:zh-CN: 平滑动画
+  $description: Animate battery/volume arc changes, network switches, and volume dots. Disable for immediate updates.
+  $description:zh-CN: 为电量/音量弧、网络切换和音量圆点添加过渡动画；关闭后立即更新。
+- animationDuration: 220
+  $name: Animation duration (ms)
+  $name:zh-CN: 动画时长（毫秒）
+  $description: Duration of visual transitions when smooth animations are enabled (80–800).
+  $description:zh-CN: 开启平滑动画时的过渡时长（80–800）。
+- ringThickness: "2.0"
+  $name: Ring thickness
+  $name:zh-CN: 圆环粗细
   $options:
-  - "24": 24×24 (Compact)
-  - "28": 28×28 (Balanced)
-  - "32": 32×32 (Large)
+  - "1.4": Thin
+  - "2.0": Regular
+  - "2.6": Bold
+  - "3.2": Extra bold
   $options:zh-CN:
-  - "24": 24×24（默认紧凑）
-  - "28": 28×28（适中平衡）
-  - "32": 32×32（清晰大号）
+  - "1.4": 细
+  - "2.0": 标准
+  - "2.6": 粗
+  - "3.2": 特粗
+- trackOpacity: 22
+  $name: Ring track opacity (%)
+  $name:zh-CN: 圆环轨道透明度（%）
+  $description: Opacity of the unfilled ring track (0–60).
+  $description:zh-CN: 未填充圆环轨道的透明度（0–60）。
 - lowBatteryThreshold: 20
   $name: Low battery threshold (%)
   $name:zh-CN: 低电量警告阈值 (%)
@@ -139,9 +161,13 @@ enum class UiLanguage {
 
 struct ModSettings {
     ColorStyle colorStyle = ColorStyle::kSemantic;
-    int iconSize = 24;
+    int iconSize = 28;
     int lowBatteryThreshold = 20;
     int tooltipOffset = 12;
+    bool animations = true;
+    int animationDurationMs = 220;
+    double ringThickness = 2.0;
+    double trackOpacity = 0.22;
 };
 
 struct StatusSnapshot {
@@ -438,6 +464,7 @@ inline std::wstring FormatTooltipText(
 #include <objbase.h>
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <list>
 #include <memory>
@@ -576,6 +603,23 @@ struct DuoMountedView {
     Controls::ToolTip duoToolTip{nullptr};
     std::vector<ChildTooltipWatch> suppressedChildTooltips;
     std::vector<std::shared_ptr<SavedProperty>> savedProperties;
+
+    winrt::Windows::UI::Xaml::DispatcherTimer animationTimer{nullptr};
+    winrt::event_token animationTickToken{};
+    bool visualStateInitialized = false;
+    bool animationActive = false;
+    double currentArcRatio = 0.0;
+    double animationStartArcRatio = 0.0;
+    double animationTargetArcRatio = 0.0;
+    std::array<double, 4> currentVolumeOpacity{};
+    std::array<double, 4> animationStartVolumeOpacity{};
+    std::array<double, 4> animationTargetVolumeOpacity{};
+    std::array<double, 3> currentNetworkOpacity{};
+    std::array<double, 3> animationStartNetworkOpacity{};
+    std::array<double, 3> animationTargetNetworkOpacity{};
+    std::chrono::steady_clock::time_point animationStartTime{};
+    duo_core::RenderPlan animationPlan;
+    duo_core::ModSettings animationSettings;
 
     winrt::event_token toolTipOpenedToken{};
     winrt::event_token themeChangedToken{};
@@ -813,6 +857,228 @@ Controls::Viewbox BuildDuoStatusViewbox(DuoMountedView& view, int iconSize) {
     return viewbox;
 }
 
+std::array<double, 4> GetTargetVolumeOpacity(
+    const duo_core::RenderPlan& plan,
+    const duo_core::ModSettings& settings) {
+    std::array<double, 4> opacity{};
+    for (int i = 0; i < 4; ++i) {
+        opacity[i] = plan.volumeMuted
+                         ? 0.90
+                         : (i < plan.volumeActiveDots ? 1.0
+                                                      : settings.trackOpacity);
+    }
+    return opacity;
+}
+
+std::array<double, 3> GetTargetNetworkOpacity(
+    const duo_core::RenderPlan& plan) {
+    std::array<double, 3> opacity{};
+    int index = 2;
+    if (plan.networkKind == duo_core::NetworkKind::kWifi) {
+        index = 0;
+    } else if (plan.networkKind == duo_core::NetworkKind::kEthernet) {
+        index = 1;
+    }
+    opacity[index] = 1.0;
+    return opacity;
+}
+
+void ApplyMountedViewVisuals(DuoMountedView& view,
+                             const duo_core::RenderPlan& plan,
+                             const duo_core::ModSettings& settings,
+                             double arcRatio,
+                             const std::array<double, 4>& volumeOpacity,
+                             const std::array<double, 3>& networkOpacity) {
+    auto button = view.controlCenterButton.get();
+    if (!button) {
+        return;
+    }
+
+    const bool isLight = (button.ActualTheme() == ElementTheme::Light);
+    const auto arc = duo_core::ComputeArcGeometry(arcRatio);
+    auto fgBrush = MakeBrush(duo_core::ColorRole::kForeground, isLight);
+    auto arcBrush = MakeBrush(plan.arcColor, isLight);
+
+    view.arcTrack.Stroke(fgBrush);
+    view.arcTrack.StrokeThickness(settings.ringThickness);
+    view.arcTrack.Opacity(settings.trackOpacity);
+    view.arcFill.StrokeThickness(settings.ringThickness);
+    if (arc.visible) {
+        view.arcFillSegment.Point(
+            Point{static_cast<float>(arc.end.x), static_cast<float>(arc.end.y)});
+        view.arcFillSegment.IsLargeArc(arc.isLargeArc);
+        view.arcFill.Stroke(arcBrush);
+        view.arcFill.Visibility(Visibility::Visible);
+    } else {
+        view.arcFill.Visibility(Visibility::Collapsed);
+    }
+
+    auto applyNetworkGroup = [](FrameworkElement const& group, double opacity) {
+        group.Opacity(opacity);
+        group.Visibility(opacity > 0.001 ? Visibility::Visible
+                                        : Visibility::Collapsed);
+    };
+    applyNetworkGroup(view.wifiGroup, networkOpacity[0]);
+    applyNetworkGroup(view.ethernetGroup, networkOpacity[1]);
+    applyNetworkGroup(view.offlineGroup, networkOpacity[2]);
+
+    view.wifiDot.Fill(fgBrush);
+    view.wifiDot.Opacity(plan.wifiLevel >= 1 ? 1.0 : kInactiveWifiOpacity);
+    for (int i = 0; i < 2; ++i) {
+        view.wifiArcs[i].Stroke(fgBrush);
+        view.wifiArcs[i].Opacity(plan.wifiLevel >= i + 2
+                                     ? 1.0
+                                     : kInactiveWifiOpacity);
+    }
+    view.ethBody.Stroke(fgBrush);
+    view.ethBase.Stroke(fgBrush);
+    for (int i = 0; i < 2; ++i) {
+        view.offlineArcs[i].Stroke(fgBrush);
+    }
+    view.offlineDot.Fill(fgBrush);
+    view.offlineSlash.Stroke(
+        MakeBrush(plan.offlineSlashColor, isLight));
+
+    auto muteBrush = MakeBrush(plan.muteRingColor, isLight);
+    for (int i = 0; i < 4; ++i) {
+        auto dot = view.volumeDots[i];
+        const auto pt =
+            duo_core::PointOnRing(duo_core::kVolumeDotAnglesDeg[i]);
+        dot.Visibility(Visibility::Visible);
+        if (plan.volumeMuted) {
+            dot.Width(2.3);
+            dot.Height(2.3);
+            Controls::Canvas::SetLeft(dot, pt.x - 1.15);
+            Controls::Canvas::SetTop(dot, pt.y - 1.15);
+            dot.Fill(Media::Brush{nullptr});
+            dot.Stroke(muteBrush);
+            dot.StrokeThickness(0.95);
+        } else {
+            dot.Width(2.5);
+            dot.Height(2.5);
+            Controls::Canvas::SetLeft(dot, pt.x - 1.25);
+            Controls::Canvas::SetTop(dot, pt.y - 1.25);
+            dot.Fill(fgBrush);
+            dot.Stroke(Media::Brush{nullptr});
+            dot.StrokeThickness(0.0);
+        }
+        dot.Opacity(volumeOpacity[i]);
+    }
+}
+
+void StopViewAnimation(DuoMountedView& view) {
+    if (view.animationTimer) {
+        view.animationTimer.Stop();
+    }
+    view.animationActive = false;
+}
+
+void OnMountedViewAnimationTick(DuoMountedView& view) {
+    if (!view.animationActive || g_unloading) {
+        StopViewAnimation(view);
+        return;
+    }
+
+    const double durationMs =
+        (std::max)(1, view.animationSettings.animationDurationMs);
+    const auto elapsed = std::chrono::steady_clock::now() -
+                         view.animationStartTime;
+    const double progress =
+        std::clamp(std::chrono::duration<double, std::milli>(elapsed).count() /
+                       durationMs,
+                   0.0, 1.0);
+    const double eased = 1.0 - std::pow(1.0 - progress, 3.0);
+
+    view.currentArcRatio =
+        view.animationStartArcRatio +
+        (view.animationTargetArcRatio - view.animationStartArcRatio) * eased;
+    for (int i = 0; i < 4; ++i) {
+        view.currentVolumeOpacity[i] =
+            view.animationStartVolumeOpacity[i] +
+            (view.animationTargetVolumeOpacity[i] -
+             view.animationStartVolumeOpacity[i]) *
+                eased;
+    }
+    for (int i = 0; i < 3; ++i) {
+        view.currentNetworkOpacity[i] =
+            view.animationStartNetworkOpacity[i] +
+            (view.animationTargetNetworkOpacity[i] -
+             view.animationStartNetworkOpacity[i]) *
+                eased;
+    }
+
+    ApplyMountedViewVisuals(
+        view, view.animationPlan, view.animationSettings,
+        view.currentArcRatio, view.currentVolumeOpacity,
+        view.currentNetworkOpacity);
+
+    if (progress >= 1.0) {
+        StopViewAnimation(view);
+    }
+}
+
+void EnsureViewAnimationTimer(DuoMountedView& view) {
+    if (view.animationTimer) {
+        return;
+    }
+
+    auto button = view.controlCenterButton.get();
+    if (!button) {
+        return;
+    }
+
+    winrt::Windows::UI::Xaml::DispatcherTimer timer;
+    timer.Interval(winrt::Windows::Foundation::TimeSpan{
+        std::chrono::milliseconds(16)});
+    auto weakButton = winrt::make_weak(button);
+    view.animationTickToken = timer.Tick(
+        [weakButton](winrt::Windows::Foundation::IInspectable const&,
+                     winrt::Windows::Foundation::IInspectable const&) {
+            if (g_unloading || !g_mountedViews) {
+                return;
+            }
+            auto button = weakButton.get();
+            if (!button) {
+                return;
+            }
+            for (auto& mounted : *g_mountedViews) {
+                if (mounted.controlCenterButton.get() == button) {
+                    OnMountedViewAnimationTick(mounted);
+                    break;
+                }
+            }
+        });
+    timer.Start();
+    view.animationTimer = timer;
+}
+
+bool NearlyEqual(double a, double b) {
+    return std::abs(a - b) < 0.001;
+}
+
+bool AnimationTargetsEqual(
+    double arcA,
+    const std::array<double, 4>& volumeA,
+    const std::array<double, 3>& networkA,
+    double arcB,
+    const std::array<double, 4>& volumeB,
+    const std::array<double, 3>& networkB) {
+    if (!NearlyEqual(arcA, arcB)) {
+        return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        if (!NearlyEqual(volumeA[i], volumeB[i])) {
+            return false;
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (!NearlyEqual(networkA[i], networkB[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void UpdateMountedViewVisuals(DuoMountedView& view,
                               const duo_core::StatusSnapshot& snap,
                               const duo_core::ModSettings& settings) {
@@ -822,10 +1088,7 @@ void UpdateMountedViewVisuals(DuoMountedView& view,
         return;
     }
 
-    const bool isLight = (button.ActualTheme() == ElementTheme::Light);
     const auto plan = duo_core::BuildRenderPlan(snap, settings);
-
-    // Update icon size档位 (24 / 32) and keep transparent hit-test layer aligned.
     const double targetSize = static_cast<double>(settings.iconSize);
     const double targetHitWidth = targetSize + 8.0;
     if (viewbox.Width() != targetSize) {
@@ -839,88 +1102,57 @@ void UpdateMountedViewVisuals(DuoMountedView& view,
         }
     }
 
-    auto fgBrush = MakeBrush(duo_core::ColorRole::kForeground, isLight);
-    auto arcBrush = MakeBrush(plan.arcColor, isLight);
+    const auto targetVolumeOpacity = GetTargetVolumeOpacity(plan, settings);
+    const auto targetNetworkOpacity = GetTargetNetworkOpacity(plan);
+    const double targetArcRatio = duo_core::ResolveArcRatio(snap);
 
-    // 1. Battery / fallback volume arc.
-    view.arcTrack.Stroke(fgBrush);
-    if (plan.fillArc.visible) {
-        view.arcFillSegment.Point(
-            Point{static_cast<float>(plan.fillArc.end.x),
-                  static_cast<float>(plan.fillArc.end.y)});
-        view.arcFillSegment.IsLargeArc(plan.fillArc.isLargeArc);
-        view.arcFill.Stroke(arcBrush);
-        view.arcFill.Visibility(Visibility::Visible);
+    if (!view.visualStateInitialized || !settings.animations ||
+        settings.animationDurationMs <= 0) {
+        StopViewAnimation(view);
+        view.currentArcRatio = targetArcRatio;
+        view.currentVolumeOpacity = targetVolumeOpacity;
+        view.currentNetworkOpacity = targetNetworkOpacity;
+        view.visualStateInitialized = true;
+        ApplyMountedViewVisuals(
+            view, plan, settings, view.currentArcRatio,
+            view.currentVolumeOpacity, view.currentNetworkOpacity);
+    } else if (
+        view.animationActive &&
+        AnimationTargetsEqual(
+            view.animationTargetArcRatio, view.animationTargetVolumeOpacity,
+            view.animationTargetNetworkOpacity, targetArcRatio,
+            targetVolumeOpacity, targetNetworkOpacity)) {
+        view.animationPlan = plan;
+        view.animationSettings = settings;
+        ApplyMountedViewVisuals(
+            view, view.animationPlan, view.animationSettings,
+            view.currentArcRatio, view.currentVolumeOpacity,
+            view.currentNetworkOpacity);
+    } else if (AnimationTargetsEqual(
+                   view.currentArcRatio, view.currentVolumeOpacity,
+                   view.currentNetworkOpacity, targetArcRatio,
+                   targetVolumeOpacity, targetNetworkOpacity)) {
+        ApplyMountedViewVisuals(
+            view, plan, settings, targetArcRatio, targetVolumeOpacity,
+            targetNetworkOpacity);
     } else {
-        view.arcFill.Visibility(Visibility::Collapsed);
+        view.animationPlan = plan;
+        view.animationSettings = settings;
+        view.animationStartArcRatio = view.currentArcRatio;
+        view.animationTargetArcRatio = targetArcRatio;
+        view.animationStartVolumeOpacity = view.currentVolumeOpacity;
+        view.animationTargetVolumeOpacity = targetVolumeOpacity;
+        view.animationStartNetworkOpacity = view.currentNetworkOpacity;
+        view.animationTargetNetworkOpacity = targetNetworkOpacity;
+        view.animationStartTime = std::chrono::steady_clock::now();
+        view.animationActive = true;
+        EnsureViewAnimationTimer(view);
+        ApplyMountedViewVisuals(
+            view, plan, settings, view.animationStartArcRatio,
+            view.animationStartVolumeOpacity,
+            view.animationStartNetworkOpacity);
     }
 
-    // 2. Center network group (Wi-Fi has 3 levels: dot + inner arc + outer arc).
-    view.wifiGroup.Visibility(plan.networkKind == duo_core::NetworkKind::kWifi
-                                  ? Visibility::Visible
-                                  : Visibility::Collapsed);
-    view.ethernetGroup.Visibility(
-        plan.networkKind == duo_core::NetworkKind::kEthernet
-            ? Visibility::Visible
-            : Visibility::Collapsed);
-    view.offlineGroup.Visibility(
-        plan.networkKind == duo_core::NetworkKind::kOffline
-            ? Visibility::Visible
-            : Visibility::Collapsed);
-
-    if (plan.networkKind == duo_core::NetworkKind::kWifi) {
-        view.wifiDot.Fill(fgBrush);
-        view.wifiDot.Opacity(plan.wifiLevel >= 1 ? 1.0 : kInactiveWifiOpacity);
-        view.wifiArcs[0].Stroke(fgBrush);
-        view.wifiArcs[0].Opacity(plan.wifiLevel >= 2 ? 1.0
-                                                     : kInactiveWifiOpacity);
-        view.wifiArcs[1].Stroke(fgBrush);
-        view.wifiArcs[1].Opacity(plan.wifiLevel >= 3 ? 1.0
-                                                     : kInactiveWifiOpacity);
-    } else if (plan.networkKind == duo_core::NetworkKind::kEthernet) {
-        view.ethBody.Stroke(fgBrush);
-        view.ethBase.Stroke(fgBrush);
-    } else {
-        auto slashBrush = MakeBrush(plan.offlineSlashColor, isLight);
-        for (int i = 0; i < 2; ++i) {
-            view.offlineArcs[i].Stroke(fgBrush);
-        }
-        view.offlineDot.Fill(fgBrush);
-        view.offlineSlash.Stroke(slashBrush);
-    }
-
-    // 3. Bottom 4 volume dots.
-    if (plan.volumeMuted) {
-        auto muteBrush = MakeBrush(plan.muteRingColor, isLight);
-        for (int i = 0; i < 4; ++i) {
-            const auto pt =
-                duo_core::PointOnRing(duo_core::kVolumeDotAnglesDeg[i]);
-            view.volumeDots[i].Width(2.3);
-            view.volumeDots[i].Height(2.3);
-            Controls::Canvas::SetLeft(view.volumeDots[i], pt.x - 1.15);
-            Controls::Canvas::SetTop(view.volumeDots[i], pt.y - 1.15);
-            view.volumeDots[i].Fill(Media::Brush{nullptr});
-            view.volumeDots[i].Stroke(muteBrush);
-            view.volumeDots[i].StrokeThickness(0.95);
-            view.volumeDots[i].Opacity(0.90);
-        }
-    } else {
-        for (int i = 0; i < 4; ++i) {
-            const auto pt =
-                duo_core::PointOnRing(duo_core::kVolumeDotAnglesDeg[i]);
-            view.volumeDots[i].Width(2.5);
-            view.volumeDots[i].Height(2.5);
-            Controls::Canvas::SetLeft(view.volumeDots[i], pt.x - 1.25);
-            Controls::Canvas::SetTop(view.volumeDots[i], pt.y - 1.25);
-            view.volumeDots[i].Stroke(Media::Brush{nullptr});
-            view.volumeDots[i].StrokeThickness(0.0);
-            view.volumeDots[i].Fill(fgBrush);
-            view.volumeDots[i].Opacity(
-                i < plan.volumeActiveDots ? 1.0 : kTrackOpacity);
-        }
-    }
-
-    // 4. Update 3-line localized tooltip text and top-edge anchor offset.
     if (view.duoToolTip) {
         ApplyTooltipText(
             view.duoToolTip,
@@ -1982,6 +2214,13 @@ void SetupAlignedToolTip(FrameworkElement controlCenterButton,
 }
 
 void UnmountView(DuoMountedView& view) {
+    StopViewAnimation(view);
+    if (view.animationTimer && view.animationTickToken) {
+        view.animationTimer.Tick(view.animationTickToken);
+        view.animationTickToken = {};
+        view.animationTimer = nullptr;
+    }
+
     try {
         if (view.duoToolTip && view.toolTipOpenedToken) {
             view.duoToolTip.Opened(view.toolTipOpenedToken);
@@ -2442,16 +2681,26 @@ void LoadSettings() {
     }
     Wh_FreeStringSetting(colorStyleStr);
 
-    PCWSTR iconSizeStr = Wh_GetStringSetting(L"iconSize");
-    if (wcscmp(iconSizeStr, L"32") == 0) {
-        next.iconSize = 32;
-    } else if (wcscmp(iconSizeStr, L"28") == 0) {
-        next.iconSize = 28;
-    } else {
-        next.iconSize = 24;
-    }
-    Wh_FreeStringSetting(iconSizeStr);
+    next.iconSize = std::clamp(Wh_GetIntSetting(L"iconSize"), 16, 48);
 
+    next.animations = Wh_GetIntSetting(L"animations") != 0;
+    next.animationDurationMs =
+        std::clamp(Wh_GetIntSetting(L"animationDuration"), 80, 800);
+
+    PCWSTR ringThicknessStr = Wh_GetStringSetting(L"ringThickness");
+    if (wcscmp(ringThicknessStr, L"1.4") == 0) {
+        next.ringThickness = 1.4;
+    } else if (wcscmp(ringThicknessStr, L"2.6") == 0) {
+        next.ringThickness = 2.6;
+    } else if (wcscmp(ringThicknessStr, L"3.2") == 0) {
+        next.ringThickness = 3.2;
+    } else {
+        next.ringThickness = 2.0;
+    }
+    Wh_FreeStringSetting(ringThicknessStr);
+
+    next.trackOpacity =
+        std::clamp(Wh_GetIntSetting(L"trackOpacity"), 0, 60) / 100.0;
     next.lowBatteryThreshold =
         std::clamp(Wh_GetIntSetting(L"lowBatteryThreshold"), 5, 50);
 
@@ -2462,22 +2711,27 @@ void LoadSettings() {
     g_settings = next;
 }
 
-void ApplyToAllTaskbars() {
+void ApplyToAllTaskbars(bool rebuild = false) {
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
     if (!hTaskbarWnd) {
         Wh_Log(L"No Shell_TrayWnd found");
         return;
     }
 
+    bool rebuildRequested = rebuild;
     RunFromWindowThread(
         hTaskbarWnd,
-        [](void*) {
+        [](void* parameter) {
+            const bool rebuild = *static_cast<const bool*>(parameter);
             if (g_autoRevokerList) {
                 g_autoRevokerList->clear();
             }
 
             if (g_unloading) {
                 RestoreAllMountedViewsOnUiThread();
+            } else if (rebuild) {
+                RestoreAllMountedViewsOnUiThread();
+                g_mountedViews.emplace();
             }
 
             EnumThreadWindows(
@@ -2511,7 +2765,7 @@ void ApplyToAllTaskbars() {
                 g_autoRevokerList.reset();
             }
         },
-        nullptr);
+        &rebuildRequested);
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
@@ -2701,6 +2955,6 @@ void Wh_ModUninit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    ApplyToAllTaskbars();
+    ApplyToAllTaskbars(true);
 }
 
